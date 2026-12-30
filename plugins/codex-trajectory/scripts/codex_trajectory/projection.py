@@ -21,7 +21,13 @@ from . import __version__, subagents
 from .command_summary import command_activity
 from .json_support import strict_json_loads
 from .page_index import PageIndex
-from .pricing import estimate_usage_cost, merge_cost_estimates, normalized_service_tier
+from .pricing import (
+    current_pricing,
+    estimate_usage_cost,
+    merge_cost_estimates,
+    normalized_service_tier,
+)
+from .pricing_sync import local_pricing
 from .privacy import (
     DetailLevel,
     bounded,
@@ -82,6 +88,7 @@ _TRAJECTORY_CACHE: OrderedDict[
         DetailLevel,
         int | None,
         int,
+        str,
     ],
     dict[str, Any],
 ] = OrderedDict()
@@ -2568,14 +2575,23 @@ def _cached_session_trajectory(
     normalized_detail = normalize_detail_level(detail_level)
     limited = max(MIN_RECORDS, min(int(max_records), MAX_RECORDS))
     signature = session_signature(path)
-    key = (path, signature, limited, normalized_detail, before_record, jsonl_byte_limit())
+    pricing_revision = current_pricing.get().revision
+    key = (
+        path,
+        signature,
+        limited,
+        normalized_detail,
+        before_record,
+        jsonl_byte_limit(),
+        pricing_revision,
+    )
     with _TRAJECTORY_CACHE_LOCK:
         cached = _TRAJECTORY_CACHE.get(key)
         if cached is not None:
             _TRAJECTORY_CACHE.move_to_end(key)
             return deepcopy(cached)
 
-    index_key = (path, signature, jsonl_byte_limit())
+    index_key = (path, signature, jsonl_byte_limit(), pricing_revision)
     with _PAGE_INDEX_LOCK:
         index = _PAGE_INDEXES.get(index_key)
         if index is None:
@@ -2726,13 +2742,16 @@ def resolve_timing_session(session_id: str, include_archived: bool) -> Path:
     return resolve_session(requested, include_archived)
 
 
+@local_pricing()
 def session_timing_summary(path: Path) -> dict[str, Any]:
     """Read all indexed timing boundaries without exposing or loading tool bodies."""
     from .project_timing import summarize_timing
 
     signature = session_signature(path)
     with _PAGE_INDEX_LOCK:
-        index = _PAGE_INDEXES.get((path, signature, jsonl_byte_limit()))
+        index = _PAGE_INDEXES.get(
+            (path, signature, jsonl_byte_limit(), current_pricing.get().revision)
+        )
         owned = index is None
         try:
             if index is None:
@@ -2807,7 +2826,7 @@ def trajectory_result(
     detail_level = normalize_detail_level(arguments.get("detailLevel", "summary"))
     if detail_level == "full" and (session_id is None or session_id.strip() == "latest"):
         raise ValueError("Full details require an explicit sessionId selected from a summary.")
-    with session_read_limit(arguments.get("maxReadBytes")):
+    with session_read_limit(arguments.get("maxReadBytes")), local_pricing():
         if arguments.get("maxReadBytes") is not None and (
             session_id is None or session_id.strip() == "latest"
         ):
@@ -2841,8 +2860,8 @@ def trajectory_result(
 
 
 def trajectory_revision(path: Path) -> str:
-    """Refresh task totals when any descendant's log or membership changes."""
-    signature = subagents.task_usage(path).signature
+    """Refresh live totals for log, membership or pricing changes, even on the same day."""
+    signature = (subagents.task_usage(path).signature, current_pricing.get().revision)
     return hashlib.sha256(json.dumps(signature, ensure_ascii=True).encode("ascii")).hexdigest()
 
 
@@ -2866,7 +2885,7 @@ def trajectory_update_result(arguments: dict[str, Any]) -> dict[str, Any]:
         ):
             raise ValueError("revision must be a lowercase SHA-256 digest.")
 
-    with session_read_limit(arguments.get("maxReadBytes")):
+    with session_read_limit(arguments.get("maxReadBytes")), local_pricing():
         if arguments.get("maxReadBytes") is not None and (
             session_id is None or session_id.strip() == "latest"
         ):

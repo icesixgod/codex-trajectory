@@ -9,6 +9,7 @@ from typing import Any
 
 from . import projection
 from .native_view import calling_thread_id, read_limit_result, session_selection_result
+from .pricing_sync import sync_pricing
 from .project_timing import project_timing_result
 from .projection import (
     DEFAULT_MAX_RECORDS,
@@ -208,6 +209,22 @@ def tool_definitions() -> list[dict[str, Any]]:
             },
         },
         {
+            "name": "sync_codex_trajectory_pricing",
+            "title": "Sync OpenAI prices",
+            "description": (
+                "Fetch public standard text-token rates from developers.openai.com "
+                "and save them locally. Sends no task data."
+            ),
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "annotations": {
+                **read_only,
+                "readOnlyHint": False,
+                "openWorldHint": True,
+                "idempotentHint": False,
+            },
+            "_meta": {"ui": {"visibility": ["app"]}, "openai/visibility": "private"},
+        },
+        {
             "name": "get_codex_trajectory_preferences",
             "title": "Read trajectory viewer preferences",
             "description": "Read the locally saved full-detail default for the viewer only.",
@@ -263,6 +280,21 @@ def call_tool(
     """Dispatch one MCP tool call."""
     args = arguments if isinstance(arguments, dict) else {}
     try:
+        if name == "sync_codex_trajectory_pricing":
+            if not isinstance(arguments, dict) or arguments:
+                raise ValueError("Pricing sync requires an empty object.")
+            try:
+                summary = sync_pricing()
+            except OSError:
+                return {
+                    "isError": True,
+                    "structuredContent": {"reason": "save-failed"},
+                    "content": [{"type": "text", "text": "Could not save OpenAI pricing."}],
+                }
+            return {
+                "structuredContent": summary,
+                "content": [{"type": "text", "text": "OpenAI prices synchronized."}],
+            }
         if name in {"get_codex_trajectory_preferences", "set_codex_trajectory_preferences"}:
             saving = name == "set_codex_trajectory_preferences"
             projection.reject_unknown_arguments(args, {"defaultFullDetails"} if saving else set())

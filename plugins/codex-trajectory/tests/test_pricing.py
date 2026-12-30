@@ -16,6 +16,7 @@ from codex_trajectory.pricing import (
 )
 
 OFFICIAL_STANDARD_PRICES: dict[str, tuple[str, str | None, str]] = {
+    "gpt-6.3-astra": ("8", "0.4", "40"),
     "gpt-6.2-astra": ("8", "0.4", "40"),
     "gpt-6.2-sol": ("2", "0.1", "10"),
     "gpt-6.1-sol": ("2", "0.1", "10"),
@@ -23,12 +24,26 @@ OFFICIAL_STANDARD_PRICES: dict[str, tuple[str, str | None, str]] = {
     "gpt-6-astra": ("10", "1", "50"),
     "gpt-6-sol": ("2", "0.2", "10"),
     "gpt-6-luna": ("0.1", "0.01", "0.5"),
+    "gpt-6.2-cyber": ("40", "2", "200"),
     "gpt-6-cyber": ("20", "2", "100"),
+    "gpt-5.6-cyber": ("12.5", "1.25", "75"),
+    "gpt-5.5-cyber-preview": ("12.5", "1.25", "75"),
     "gpt-6-rosalind": ("10", "1", "50"),
+    "gpt-rosalind-research": ("5", "0.5", "25"),
+    "gpt-rosalind-discovery": ("5", "0.5", "25"),
+    "gpt-6.3-astra-law": ("8", "0.4", "40"),
     "gpt-6.2-astra-law": ("8", "0.4", "40"),
     "gpt-6-astra-law": ("10", "1", "50"),
-    "gpt-5.6": ("4", "0.4", "20"),
-    "gpt-5.6-sol": ("4", "0.4", "20"),
+    "gpt-6.3-astra-healthcare": ("8", "0.4", "40"),
+    "gpt-6.2-astra-healthcare": ("8", "0.4", "40"),
+    "gpt-6.2-sol-healthcare": ("2", "0.1", "10"),
+    "gpt-6-astra-healthcare": ("10", "1", "50"),
+    "gpt-6.1-sol-healthcare": ("2", "0.1", "10"),
+    "gpt-6.1-terra-healthcare": ("1", "0.05", "5"),
+    "gpt-6-luna-healthcare": ("0.1", "0.01", "0.5"),
+    "chat-latest": ("5", "0.5", "30"),
+    "gpt-5.6": ("5", "0.5", "30"),
+    "gpt-5.6-sol": ("5", "0.5", "30"),
     "gpt-5.6-terra": ("2", "0.2", "12"),
     "gpt-5.6-luna": ("0.2", "0.02", "1.2"),
     "gpt-5.5": ("5", "0.5", "30"),
@@ -49,6 +64,7 @@ OFFICIAL_STANDARD_PRICES: dict[str, tuple[str, str | None, str]] = {
     "gpt-5.1-chat-latest": ("1.25", "0.125", "10"),
     "gpt-5": ("1.25", "0.125", "10"),
     "gpt-5-codex": ("1.25", "0.125", "10"),
+    "gpt-5-search-api": ("1.25", "0.125", "10"),
     "gpt-5-chat-latest": ("1.25", "0.125", "10"),
     "gpt-5-pro": ("15", None, "120"),
     "gpt-5-mini": ("0.25", "0.025", "2"),
@@ -56,6 +72,8 @@ OFFICIAL_STANDARD_PRICES: dict[str, tuple[str, str | None, str]] = {
     "gpt-4.1": ("2", "0.5", "8"),
     "gpt-4.1-mini": ("0.4", "0.1", "1.6"),
     "gpt-4.1-nano": ("0.1", "0.025", "0.4"),
+    "gpt-4o": ("2.5", "1.25", "10"),
+    "gpt-4o-mini": ("0.15", "0.075", "0.6"),
     "o3": ("2", "0.5", "8"),
     "o4-mini": ("1.1", "0.275", "4.4"),
     "codex-mini-latest": ("1.5", "0.375", "6"),
@@ -166,7 +184,7 @@ def test_prices_uncached_cached_and_output_tokens_without_double_counting_reason
         "coverage": "complete",
         "pricedModelCalls": 1,
         "unpricedModelCalls": 0,
-        "pricingUpdatedAt": "2026-11-19",
+        "pricingUpdatedAt": "2026-12-30",
     }
     assert PRICING_SOURCE == "https://developers.openai.com/api/docs/pricing"
 
@@ -210,8 +228,8 @@ def test_current_gpt_5_6_standard_short_context_prices() -> None:
     }
 
     expected = {
-        "gpt-5.6": (5.1, 3.0, 0.1, 2.0),
-        "gpt-5.6-sol": (5.1, 3.0, 0.1, 2.0),
+        "gpt-5.6": (6.875, 3.75, 0.125, 3.0),
+        "gpt-5.6-sol": (6.875, 3.75, 0.125, 3.0),
         "gpt-5.6-terra": (2.75, 1.5, 0.05, 1.2),
         "gpt-5.6-luna": (0.275, 0.15, 0.005, 0.12),
     }

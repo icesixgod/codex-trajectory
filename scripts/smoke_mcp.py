@@ -324,10 +324,19 @@ def main() -> None:
             "open_codex_trajectory",
             "get_codex_trajectory_preferences",
             "set_codex_trajectory_preferences",
+            "sync_codex_trajectory_pricing",
         },
         "MCP tool discovery is incomplete.",
     )
     live_tool = tools["get_codex_trajectory_update"]
+    sync_tool = tools["sync_codex_trajectory_pricing"]
+    require(
+        sync_tool["_meta"]["ui"]["visibility"] == ["app"]
+        and sync_tool["_meta"]["openai/visibility"] == "private"
+        and sync_tool["annotations"]["openWorldHint"] is True
+        and sync_tool["annotations"]["readOnlyHint"] is False,
+        "Pricing sync must be app-only and declare network and write access.",
+    )
     require(
         live_tool.get("_meta", {}).get("ui", {}).get("visibility") == ["app"]
         and live_tool.get("_meta", {}).get("openai/visibility") == "private",

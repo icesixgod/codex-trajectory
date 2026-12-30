@@ -47,12 +47,18 @@ def test_tool_definitions_scope_reads_and_native_panel() -> None:
         "get_codex_trajectory_update",
         "get_codex_trajectory_preferences",
         "set_codex_trajectory_preferences",
+        "sync_codex_trajectory_pricing",
     }
     assert tools["list_codex_sessions"]["annotations"]["readOnlyHint"] is False
     assert all(
         tool["annotations"]["readOnlyHint"]
         for name, tool in tools.items()
-        if name not in {"list_codex_sessions", "set_codex_trajectory_preferences"}
+        if name
+        not in {
+            "list_codex_sessions",
+            "set_codex_trajectory_preferences",
+            "sync_codex_trajectory_pricing",
+        }
     )
     assert all(tool["annotations"]["destructiveHint"] is False for tool in tools.values())
     assert (
@@ -136,7 +142,7 @@ def test_protocol_methods_and_resource(codex_home: Path) -> None:
     extended["capabilities"] = {"futureCapability": {"enabled": True}}
     assert handle("initialize", extended)["protocolVersion"] == "2025-06-18"
     assert handle("ping", {}) == {}
-    assert len(handle("tools/list", {})["tools"]) == 8
+    assert len(handle("tools/list", {})["tools"]) == 9
     listed_resources = handle("resources/list", {})["resources"]
     assert listed_resources[0]["uri"] == UI_URI
     assert LEGACY_UI_URI not in {item["uri"] for item in listed_resources}

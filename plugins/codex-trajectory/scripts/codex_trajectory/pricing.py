@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from typing import Any
 
-PRICING_UPDATED_AT = "2026-11-19"
+PRICING_UPDATED_AT = "2026-12-30"
 PRICING_SOURCE = "https://developers.openai.com/api/docs/pricing"
 MILLION_TOKENS = Decimal(1_000_000)
-# Included subscription usage, not purchased-credit or API invoice pricing:
-# https://learn.chatgpt.com/docs/agent-configuration/speed
+# The viewer's fixed included-usage assumption stays separate from synced API prices.
+# Actual plan and model multipliers vary: https://learn.chatgpt.com/docs/pricing#speed-multipliers
 CODEX_FAST_MULTIPLIER = Decimal("2.5")
 _COST_PRECISION = Decimal("0.000000000001")
 
@@ -37,6 +38,7 @@ def _price(input_rate: str, cached_rate: str | None, output_rate: str) -> ModelP
 # API price (for example, gpt-5.3-codex-spark) stay unpriced instead of inheriting a guessed
 # rate. Only dated snapshots explicitly published in the model catalog resolve to a base model.
 MODEL_PRICES_USD_PER_MILLION: dict[str, ModelPrice] = {
+    "gpt-6.3-astra": _price("8", "0.4", "40"),
     "gpt-6.2-astra": _price("8", "0.4", "40"),
     "gpt-6.2-sol": _price("2", "0.1", "10"),
     "gpt-6.1-sol": _price("2", "0.1", "10"),
@@ -46,14 +48,26 @@ MODEL_PRICES_USD_PER_MILLION: dict[str, ModelPrice] = {
     # https://developers.openai.com/api/docs/models/gpt-6-sol
     "gpt-6-sol": _price("2", "0.2", "10"),
     "gpt-6-luna": _price("0.1", "0.01", "0.5"),
+    "gpt-6.2-cyber": _price("40", "2", "200"),
     "gpt-6-cyber": _price("20", "2", "100"),
-    # Rosalind and Law promotional rates apply through at least 2026-12-31.
+    "gpt-5.6-cyber": _price("12.5", "1.25", "75"),
+    "gpt-5.5-cyber-preview": _price("12.5", "1.25", "75"),
     "gpt-6-rosalind": _price("10", "1", "50"),
+    "gpt-rosalind-research": _price("5", "0.5", "25"),
+    "gpt-rosalind-discovery": _price("5", "0.5", "25"),
+    "gpt-6.3-astra-law": _price("8", "0.4", "40"),
     "gpt-6.2-astra-law": _price("8", "0.4", "40"),
     "gpt-6-astra-law": _price("10", "1", "50"),
-    # The GPT-5.6 Sol standard rate is promotional until 2026-11-30.
-    "gpt-5.6": _price("4", "0.4", "20"),
-    "gpt-5.6-sol": _price("4", "0.4", "20"),
+    "gpt-6.3-astra-healthcare": _price("8", "0.4", "40"),
+    "gpt-6.2-astra-healthcare": _price("8", "0.4", "40"),
+    "gpt-6.2-sol-healthcare": _price("2", "0.1", "10"),
+    "gpt-6-astra-healthcare": _price("10", "1", "50"),
+    "gpt-6.1-sol-healthcare": _price("2", "0.1", "10"),
+    "gpt-6.1-terra-healthcare": _price("1", "0.05", "5"),
+    "gpt-6-luna-healthcare": _price("0.1", "0.01", "0.5"),
+    "chat-latest": _price("5", "0.5", "30"),
+    "gpt-5.6": _price("5", "0.5", "30"),
+    "gpt-5.6-sol": _price("5", "0.5", "30"),
     "gpt-5.6-terra": _price("2", "0.2", "12"),
     "gpt-5.6-luna": _price("0.2", "0.02", "1.2"),
     "gpt-5.5": _price("5", "0.5", "30"),
@@ -74,6 +88,7 @@ MODEL_PRICES_USD_PER_MILLION: dict[str, ModelPrice] = {
     "gpt-5.1-chat-latest": _price("1.25", "0.125", "10"),
     "gpt-5": _price("1.25", "0.125", "10"),
     "gpt-5-codex": _price("1.25", "0.125", "10"),
+    "gpt-5-search-api": _price("1.25", "0.125", "10"),
     "gpt-5-chat-latest": _price("1.25", "0.125", "10"),
     "gpt-5-pro": _price("15", None, "120"),
     "gpt-5-mini": _price("0.25", "0.025", "2"),
@@ -81,6 +96,8 @@ MODEL_PRICES_USD_PER_MILLION: dict[str, ModelPrice] = {
     "gpt-4.1": _price("2", "0.5", "8"),
     "gpt-4.1-mini": _price("0.4", "0.1", "1.6"),
     "gpt-4.1-nano": _price("0.1", "0.025", "0.4"),
+    "gpt-4o": _price("2.5", "1.25", "10"),
+    "gpt-4o-mini": _price("0.15", "0.075", "0.6"),
     "o3": _price("2", "0.5", "8"),
     "o4-mini": _price("1.1", "0.275", "4.4"),
     "codex-mini-latest": _price("1.5", "0.375", "6"),
@@ -108,12 +125,29 @@ PUBLISHED_DATED_MODEL_SNAPSHOTS: dict[str, str] = {
 }
 
 
+@dataclass(frozen=True)
+class PricingSnapshot:
+    """One consistent price table for a complete task and its descendants."""
+
+    prices: Mapping[str, ModelPrice]
+    updated_at: str
+    revision: str
+
+
+BUNDLED_PRICING = PricingSnapshot(
+    MODEL_PRICES_USD_PER_MILLION, PRICING_UPDATED_AT, PRICING_UPDATED_AT
+)
+current_pricing: ContextVar[PricingSnapshot] = ContextVar(
+    "codex_trajectory_pricing", default=BUNDLED_PRICING
+)
+
+
 def canonical_priced_model(model: Any) -> str | None:
     """Resolve an exact published model ID or one of its dated API snapshots."""
     if not isinstance(model, str):
         return None
     normalized = model.strip().casefold()
-    if normalized in MODEL_PRICES_USD_PER_MILLION:
+    if normalized in current_pricing.get().prices:
         return normalized
     return PUBLISHED_DATED_MODEL_SNAPSHOTS.get(normalized)
 
@@ -189,7 +223,7 @@ def _cost_estimate(
         "coverage": _coverage(priced_calls, unpriced_calls),
         "pricedModelCalls": priced_calls,
         "unpricedModelCalls": unpriced_calls,
-        "pricingUpdatedAt": PRICING_UPDATED_AT,
+        "pricingUpdatedAt": current_pricing.get().updated_at,
     }
 
 
@@ -233,7 +267,7 @@ def estimate_usage_cost(
             unpriced_calls=1,
         )
 
-    price = MODEL_PRICES_USD_PER_MILLION[canonical_model]
+    price = current_pricing.get().prices[canonical_model]
     if cached_tokens and price.cached_input is None:
         return _cost_estimate(
             uncached_input_usd=None,

@@ -8,6 +8,8 @@ Open **+ → More tools… → Plugins and MCPs → Codex Trajectory** in the ta
 
 Safe summaries hide tool inputs and outputs. Full details require confirmation; live views always use safe summaries. Source logs remain unchanged. Timing and costs are estimates.
 
+**Token details → Sync OpenAI prices** updates the local standard API rates and recalculates costs. Only this button fetches public pricing. It sends no task data.
+
 After updating, fully quit and reopen Codex.
 
 See the [English README](../../README.md) for installation, screenshots, and usage, or the [interface reference](../../docs/interface.md) for MCP tools.
@@ -19,6 +21,8 @@ See the [English README](../../README.md) for installation, screenshots, and usa
 在任务右侧面板选择 **+ → More tools… → Plugins and MCPs → Codex Trajectory**，或使用 `show_codex_trajectory`。面板直接打开当前任务，无需触发模型对话；无法获取任务上下文时，手动选择本地任务。
 
 默认安全摘要隐藏工具输入与输出，完整详情需要确认，实时视图始终使用安全摘要。源日志保持不变，耗时和费用均为估算。
+
+点击 **Token 详情 → 同步官网价格**，更新本机的标准 API 单价并重新估算费用。只在点击时获取官网价格，不发送任务数据。
 
 更新后，请完整退出并重新打开 Codex。
 

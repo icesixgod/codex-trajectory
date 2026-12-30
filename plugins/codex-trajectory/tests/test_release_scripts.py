@@ -196,6 +196,7 @@ def test_windows_mcp_launcher_falls_back_to_no_window_uv(tmp_path: Path) -> None
     [
         "plugins/codex-trajectory/scripts/codex_trajectory/native_view.py",
         "plugins/codex-trajectory/scripts/codex_trajectory/pricing.py",
+        "plugins/codex-trajectory/scripts/codex_trajectory/pricing_sync.py",
     ],
 )
 def test_release_archive_rejects_missing_runtime_module(
