@@ -47,6 +47,7 @@ REQUIRED = {
     "plugins/codex-trajectory/scripts/codex_trajectory/command_summary.py",
     "plugins/codex-trajectory/scripts/codex_trajectory/json_support.py",
     "plugins/codex-trajectory/scripts/codex_trajectory/pricing.py",
+    "plugins/codex-trajectory/scripts/codex_trajectory/pricing_sync.py",
     "plugins/codex-trajectory/scripts/codex_trajectory/privacy.py",
     "plugins/codex-trajectory/scripts/codex_trajectory/projection.py",
     "plugins/codex-trajectory/scripts/codex_trajectory/protocol.py",

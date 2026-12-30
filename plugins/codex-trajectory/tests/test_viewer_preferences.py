@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 import pytest
-from codex_trajectory import tools, viewer_preferences
+from codex_trajectory import tools
 from codex_trajectory.viewer_preferences import (
     MAX_PREFERENCE_BYTES,
     default_full_details,
@@ -110,7 +110,7 @@ def test_failed_atomic_save_preserves_previous_consent(
     def fail(*args: object) -> None:
         raise OSError("sensitive local path")
 
-    monkeypatch.setattr(viewer_preferences.os, "replace", fail)
+    monkeypatch.setattr(os, "replace", fail)
     result = tools.call_tool("set_codex_trajectory_preferences", {"defaultFullDetails": True})
     assert result["isError"] is True
     assert "sensitive local path" not in json.dumps(result)

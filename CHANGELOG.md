@@ -6,7 +6,13 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- Add **Sync OpenAI prices** under Token details. A manual sync saves verified standard text rates locally and refreshes task, turn and subagent estimates. Offline reads use the last valid rates or the bundled snapshot.
+- Include GPT-6.3 Astra, additional specialized text models and GPT-4o models in the 2026-12-30 snapshot.
 - Estimate standard API token costs for GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Cyber, GPT-6 Rosalind, and both GPT-6 Astra for Law models.
+
+### Changed
+
+- Update GPT-5.6 Sol and its `gpt-5.6` alias to the current standard rates of $5 input, $0.50 cached input and $30 output per million tokens.
 
 ## [1.1.0] - 2026-10-25
 

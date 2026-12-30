@@ -638,6 +638,13 @@
     .cost-settings label { font-size: 12px; font-weight: 600; }
     .cost-settings select { padding: 8px 12px; flex: 0 1 260px; }
     .cost-settings .section-note { flex: 1 1 280px; }
+    .pricing-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    #syncPricing { display: inline-flex; align-items: center; gap: 7px; color: var(--accent); font-size: 13px; }
+    #syncPricing [aria-hidden] { font-size: 17px; line-height: 1; }
+    #pricingStatus { flex-basis: 100%; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    #pricingStatus:empty { display: none; }
+    #pricingStatus[data-state="success"] { color: var(--success); }
+    #pricingStatus[data-state="error"] { color: var(--danger); }
     .inspect-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
     .inspect-heading h2 { margin: 0; }
     #backToRecords { display: none; }
@@ -739,6 +746,7 @@
       let data = null;
       let dataRevision = null;
       const taskCostModes = new Map();
+      let pricingSync = null;
       const taskReadLimits = new Map();
       let readLimitPrompt = null;
       let selectedIndex = null;
@@ -879,7 +887,11 @@
         cacheHit: "缓存命中", modelRequests: "模型请求", contextWindow: "上下文窗口", inputBreakdown: "输入构成", outputBreakdown: "输出构成",
         byTurn: "按轮次", calls: "请求数", noTokenData: "此任务没有记录 Token 用量。", expandTurn: "展开轮次", collapseTurn: "折叠轮次", modelLabel: "模型",
         estimatedCost: "估算花费", costMode: "本任务计费模式", costAuto: "自动（日志 / 标准）", costFast: "Fast ×2.5（整任务）", costAutoNote: "日志有 Fast 标记时按 ×2.5 估算；未记录模式时按标准估算。", costFastNote: "手动将本任务全部费用估算乘以 2.5；仅在本面板内记住，Token 数量不变。", costLoggedFastNote: "日志中的 Fast ×2.5 已计入对应调用，其余调用按标准估算。", costCoverage: "计价覆盖", costComplete: "完整", costPartial: "部分", costUnavailable: "不可用",
-        costNote: "按标准 OpenAI API 文本 Token 单价估算（截至 {date}）；不是 Codex 订阅账单，Fast ×2.5 是订阅内额度的估算系数，不代表 API 或购买额度账单；不含工具调用费及其他价格调整。",
+        pricingDate: "价格表 {date}", syncPricing: "同步官网价格", syncingPricing: "正在同步…", pricingRefresh: "正在重新计算费用…",
+        syncPricingHint: "从 OpenAI 官网读取标准短上下文价格，保存到本机并刷新当前任务。不会发送任务数据。",
+        pricingUpdated: "已核对 {count} 个模型，更新了 {changed} 个模型的价格。", pricingUnchanged: "已核对 {count} 个模型，价格已是最新。",
+        pricingFailed: "未能获取或验证官网价格，仍使用原价格。请稍后重试。", pricingSaveFailed: "无法保存价格表，请检查本机写入权限。仍使用原价格。", pricingRefreshFailed: "新价格已保存。当前费用未更新，请刷新任务。",
+        costNote: "按 {date} 的 OpenAI API 标准短上下文单价估算，不是 Codex 订阅账单。同步仅更新单价，Fast ×2.5 为固定估算系数，实际倍率因模型和套餐而异。费用不含工具调用费及其他价格调整。",
         livePip: "实时小窗", liveTitle: "实时轨迹", exitPip: "关闭实时小窗", live: "实时刷新", syncing: "正在同步", paused: "已暂停", retrying: "重试中", latestEvent: "最新事件", checked: "最近检查", liveSafe: "安全摘要",
         pipPreparing: "正在准备实时小窗…", pipUnavailable: "当前宿主不支持实时小窗。", pipFailed: "无法打开实时小窗", dockMode: "Codex 右侧栏", inlineLiveMode: "页面内实时视图", returnInline: "返回内联视图",
         taskTotal: "任务总计", liveOutput: "实时输出", latestBelow: "最新在下方", recentRecords: "最近记录",
@@ -956,7 +968,11 @@
         cacheHit: "Cache hit", modelRequests: "Model requests", contextWindow: "Context window", inputBreakdown: "Input breakdown", outputBreakdown: "Output breakdown",
         byTurn: "By turn", calls: "Requests", noTokenData: "No token usage was recorded for this task.", expandTurn: "Expand turn", collapseTurn: "Collapse turn", modelLabel: "Model",
         estimatedCost: "Estimated cost", costMode: "Task cost mode", costAuto: "Auto (log / standard)", costFast: "Fast ×2.5 (whole task)", costAutoNote: "Logged Fast calls use ×2.5; calls without a recorded mode use standard estimates.", costFastNote: "Manually estimates all task costs at ×2.5 for this panel only; token counts stay unchanged.", costLoggedFastNote: "Logged Fast ×2.5 is already applied to its calls; other calls use standard estimates.", costCoverage: "Pricing coverage", costComplete: "Complete", costPartial: "Partial", costUnavailable: "Unavailable",
-        costNote: "Estimated from standard OpenAI API text-token rates as of {date}; not a Codex subscription bill. Fast ×2.5 is an included-subscription-usage estimate, not an API or purchased-credit bill. Excludes tool-call fees and other pricing adjustments.",
+        pricingDate: "Rates as of {date}", syncPricing: "Sync OpenAI prices", syncingPricing: "Syncing…", pricingRefresh: "Recalculating costs…",
+        syncPricingHint: "Download standard short-context prices from OpenAI, save them locally and refresh this task. No task data is sent.",
+        pricingUpdated: "Checked {count} models and updated prices for {changed}.", pricingUnchanged: "Checked {count} models. Prices are up to date.",
+        pricingFailed: "Could not fetch or verify prices. Previous prices are still in use. Try again later.", pricingSaveFailed: "Could not save prices. Check local write permissions. Previous prices are still in use.", pricingRefreshFailed: "Prices saved. Refresh the task to recalculate costs.",
+        costNote: "Estimated using standard short-context API prices as of {date}. This is not a Codex subscription bill. Sync updates token prices only. Fast ×2.5 is a fixed estimate. Actual multipliers vary by model and plan. Excludes tool fees and other adjustments.",
         livePip: "Live window", liveTitle: "Live trajectory", exitPip: "Close live window", live: "Live refresh", syncing: "Syncing", paused: "Paused", retrying: "Retrying", latestEvent: "Latest event", checked: "Last checked", liveSafe: "Safe summary",
         pipPreparing: "Preparing the live window…", pipUnavailable: "This host cannot open a live window.", pipFailed: "Could not open live window", dockMode: "Codex side panel", inlineLiveMode: "In-page live view", returnInline: "Return to inline view",
         taskTotal: "Task total", liveOutput: "Live output", latestBelow: "Newest below", recentRecords: "recent records",
@@ -1297,6 +1313,7 @@
       }
 
       function showSessionSelection(reason = "missing-context", load = true) {
+        pricingSync = null;
         resetRecordDetails();
         resetProjectTiming();
         fullDetailsEnabled = false;
@@ -2283,6 +2300,7 @@
           recentSessionsRequested = true;
         }
         const previousSessionId = data?.session?.id;
+        if (!options.pricing && !options.prepend) pricingSync = null;
         if (!options.prepend) {
           resetRecordDetails();
           resetProjectTiming();
@@ -2494,6 +2512,82 @@
           : manualCostMultiplier(snapshot) === 2.5 ? (zh ? "手动 Fast ×2.5" : "Manual Fast ×2.5") : "";
       }
 
+      function pricingControls() {
+        const date = data.stats?.cost?.pricingUpdatedAt || pricingSync?.pricingUpdatedAt;
+        return `<div class="pricing-sync">
+          ${date ? `<span>${escapeHtml(labels.pricingDate.replace("{date}", date))}</span>` : ""}
+          <button type="button" id="syncPricing" title="${escapeHtml(labels.syncPricingHint)}" aria-describedby="pricingStatus">
+            <span aria-hidden="true">↻</span>
+            <span>${labels.syncPricing}</span>
+          </button></div><span id="pricingStatus" role="status" aria-live="polite"></span>`;
+      }
+
+      function updatePricingControls() {
+        const button = document.getElementById("syncPricing");
+        if (!button) return;
+        const status = document.getElementById("pricingStatus");
+        const pending = pricingSync?.state === "pending";
+        button.disabled = busy || !data?.session?.id;
+        button.setAttribute("aria-busy", String(pending));
+        button.lastElementChild.textContent = pending ? labels.syncingPricing : labels.syncPricing;
+        status.dataset.state = pricingSync?.state || "";
+        status.textContent = pricingSync ? labels[pricingSync.message]
+          .replace("{count}", pricingSync.modelCount).replace("{changed}", pricingSync.changedCount) : "";
+      }
+
+      async function syncPricing() {
+        if (busy || !data?.session?.id) return;
+        const sessionId = data.session.id;
+        const sync = { state: "pending", message: "syncingPricing" };
+        pricingSync = sync;
+        busy = true;
+        updateBusyControls();
+        populateSessions();
+        try {
+          const result = await callTool("sync_codex_trajectory_pricing", {});
+          if (pricingSync !== sync) return;
+          const rates = result?.structuredContent;
+          if (result?.isError && rates?.reason === "save-failed") {
+            sync.state = "error";
+            sync.message = "pricingSaveFailed";
+            return;
+          }
+          if (result?.isError || !Number.isInteger(rates?.modelCount) || rates.modelCount < 1
+              || !Number.isInteger(rates.changedCount) || rates.changedCount < 0 || rates.changedCount > rates.modelCount
+              || !/^\d{4}-\d{2}-\d{2}$/.test(rates.pricingUpdatedAt)) throw new Error();
+          sync.pricingUpdatedAt = rates.pricingUpdatedAt;
+          sync.message = "pricingRefresh";
+          updatePricingControls();
+          const refreshed = await readSummary(sessionId);
+          if (pricingSync !== sync) return;
+          const snapshot = refreshed?.structuredContent;
+          if (refreshed?.isError || snapshot?.session?.id !== sessionId || !Array.isArray(snapshot.records)
+              || snapshot.detailLevel !== "summary" || (snapshot.stats?.cost && snapshot.stats.cost.pricingUpdatedAt !== rates.pricingUpdatedAt)) throw new Error();
+          const turnsOpen = document.querySelector("details.token-turns")?.open;
+          sync.state = "success";
+          sync.message = rates.changedCount ? "pricingUpdated" : "pricingUnchanged";
+          sync.modelCount = rates.modelCount;
+          sync.changedCount = rates.changedCount;
+          const revision = resultRevision(refreshed);
+          // Preserve loaded history, timing and selected details on a no-op sync.
+          if (revision && revision === dataRevision && data.stats?.cost?.pricingUpdatedAt === rates.pricingUpdatedAt) return;
+          render(snapshot, { pricing: true, keepDetailMode: true, revision });
+          const turns = document.querySelector("details.token-turns");
+          if (turnsOpen && turns) {
+            turns.open = true;
+            drawTokenTurnRows();
+          }
+        } catch {
+          sync.state = "error";
+          sync.message = sync.pricingUpdatedAt ? "pricingRefreshFailed" : "pricingFailed";
+        } finally {
+          busy = false;
+          updateBusyControls();
+          populateSessions();
+          if (pricingSync === sync) document.getElementById("syncPricing")?.focus({ preventScroll: true });
+        }
+      }
+
       function costModeControls() {
         const logged = loggedFastCosts(data);
         const manual = !logged && taskCostModes.get(data?.session?.id) === "fast";
@@ -2501,7 +2595,7 @@
           <select id="costMode" aria-describedby="costModeNote" ${logged ? "disabled" : ""}>
             <option value="auto" ${manual ? "" : "selected"}>${escapeHtml(labels.costAuto)}</option>
             <option value="fast" ${manual ? "selected" : ""}>${escapeHtml(labels.costFast)}</option>
-          </select><span class="section-note" id="costModeNote">${escapeHtml(costModeNote(data))}</span></div>`;
+          </select><span class="section-note" id="costModeNote">${escapeHtml(costModeNote(data))}</span>${pricingControls()}</div>`;
       }
 
       function costText(cost) {
@@ -2600,7 +2694,7 @@
       function tokenDetailsPanel(stats, turns) {
         const rawTotal = stats.tokens;
         if (!hasTokenUsage(rawTotal)) {
-          return `<section class="token-panel" id="tokenDetails"><div class="section-title">${labels.tokenDetails}</div><div class="section-note">${labels.noTokenData}</div></section>`;
+          return `<section class="token-panel" id="tokenDetails"><div class="section-title">${labels.tokenDetails}</div><div class="section-note">${labels.noTokenData}</div>${pricingControls()}</section>`;
         }
         const total = usageView(rawTotal);
         const cost = hasCostEstimate(stats.cost) ? stats.cost : null;
@@ -2874,6 +2968,7 @@
 
       function bindControls() {
         bindProjectTiming();
+        document.getElementById("syncPricing")?.addEventListener("click", syncPricing);
         document.getElementById("costMode")?.addEventListener("change", event => {
           taskCostModes.set(data.session.id, event.target.value === "fast" ? "fast" : "auto");
           const turnsOpen = document.querySelector("details.token-turns")?.open;
@@ -2939,11 +3034,16 @@
       }
 
       function updateBusyControls() {
+        updatePricingControls();
         for (const id of ["refresh", "loadFull", "cancelFull", "confirmFull", "rememberFull", "useSummary", "loadEarlier"]) {
           const control = document.getElementById(id);
           if (control) control.disabled = busy;
         }
         updatePipButton();
+      }
+
+      function readSummary(sessionId) {
+        return callTool("get_codex_trajectory", { sessionId, maxRecords: REFRESH_MAX_RECORDS, includeArchived: true, detailLevel: "summary" });
       }
 
       async function loadSession(sessionId, detailLevel = null, options = {}) {
@@ -2961,7 +3061,7 @@
             return;
           }
           const enableDetails = detailLevel === "full" || (detailLevel === null && defaultFullDetails);
-          const result = await callTool("get_codex_trajectory", { sessionId, maxRecords: REFRESH_MAX_RECORDS, includeArchived: true, detailLevel: "summary" });
+          const result = await readSummary(sessionId);
           if (result?.structuredContent?.viewerState === "read-limit-exceeded") {
             if (options.exactIdentity && result.structuredContent.sessionId !== sessionId) {
               showSessionSelection("task-unavailable", false);
@@ -3426,6 +3526,7 @@
         onContext: applyHostContext,
         onError: error => { if (!data) showLoadError(error); },
         onTeardown: () => {
+          pricingSync = null;
           resetRecordDetails();
           resetProjectTiming();
           stopLiveLoop();

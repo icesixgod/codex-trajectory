@@ -42,6 +42,7 @@ Then fully quit Codex with **Cmd+Q** on macOS, or quit the app completely on Win
 1. In the task's right panel, select **+ → More tools… → Plugins and MCPs → Codex Trajectory**. This opens the current task without a model turn; if task context is unavailable, choose a local task.
 2. Search or filter the event ledger, then click a record to inspect it. Use **Load earlier records** for more history.
 3. Click **Calculate task timing** for the timing breakdown, or **Live window** to follow new activity.
+4. Under **Token details**, click **Sync OpenAI prices** to update standard short-context input, cached input and output rates from [OpenAI](https://developers.openai.com/api/docs/pricing). The viewer recalculates the current task's cost estimates automatically.
 
 You can also open the viewer through `show_codex_trajectory` by asking Codex:
 
@@ -49,7 +50,9 @@ You can also open the viewer through `show_codex_trajectory` by asking Codex:
 
 For MCP calls, pass an explicit `sessionId` to select a task. Without it, read/show tools use the most recently modified active task.
 
-Timing excludes gaps between turns and counts overlapping tools once. Model time includes network and queueing waits. Costs use bundled API prices and are estimates, not subscription charges; local quota samples may lag.
+Timing excludes gaps between turns and counts overlapping tools once. Model time includes network and queueing waits. Local quota samples may lag.
+
+Costs are estimates based on a local API price table. Your subscription bill may differ. The viewer starts with bundled rates and only contacts OpenAI for pricing when you click the sync button. It needs no API key and sends no task data. Saved prices work offline across tasks. If sync fails, the previous rates remain in use.
 
 If a log exceeds **512 MiB**, raise **Read limit (GB)** in the error panel and click **Enable and retry**. The limit applies only to that task in the current panel.
 

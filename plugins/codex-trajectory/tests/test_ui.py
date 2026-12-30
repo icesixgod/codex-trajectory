@@ -2798,6 +2798,99 @@ def test_live_view_wraps_long_content_and_keeps_stream_usable(
         page.set_viewport_size({"width": 1280, "height": 900})
 
 
+@pytest.mark.parametrize("route,width", [("en", 1280), ("zh-native", 400)])
+def test_pricing_sync_is_explicit_and_refreshes_costs(
+    page: Page, harness_url: str, route: str, width: int
+) -> None:
+    page.set_viewport_size({"width": width, "height": 900})
+    try:
+        page.goto(f"{harness_url}/{route}")
+        frame = viewer(page)
+        zh = route.startswith("zh")
+        action = frame.locator("#syncPricing")
+        status = frame.locator("#pricingStatus")
+        metric = frame.locator('[data-token-metric="cost"] .token-metric-value')
+        expect(action).to_have_accessible_name("同步官网价格" if zh else "Sync OpenAI prices")
+        frame.locator("details.token-turns summary").click()
+        frame.locator("#costMode").select_option("fast")
+        expect(metric).to_have_text("≈$0.003720")
+        assert "sync_codex_trajectory_pricing" not in page.evaluate("window.__trajectoryToolNames")
+        # The parent holds the next summary. No rates or task data travel through the button.
+        page.evaluate("""() => {
+          const source = trajectories["session-alpha"];
+          for (const cost of [source.stats.cost, ...source.turns.map(turn => turn.cost)]) {
+            cost.totalUsd *= 2;
+            cost.pricingUpdatedAt = "2027-01-01";
+          }
+          window.__pricingDelayMs = 350;
+          window.__pricingResult = {structuredContent: {
+            pricingUpdatedAt: "2027-01-01", modelCount: 44, changedCount: 1
+          }};
+        }""")
+        action.click()
+        expect(action).to_be_disabled()
+        expect(frame.locator("#sessionSelect")).to_be_disabled()
+        expect(status).to_contain_text("更新了 1" if zh else "updated prices for 1")
+        expect(action).to_be_enabled()
+        expect(frame.locator(".pricing-sync")).to_contain_text("2027-01-01")
+        expect(frame.locator("#costMode")).to_have_value("fast")
+        expect(metric).to_have_text("≈$0.007440")
+        expect(frame.locator(".turn-toggle").last).to_contain_text("≈$0.003280")
+        expect(frame.locator('.token-turn-row [data-token-column="cost"]').last).to_have_text(
+            "≈$0.003280"
+        )
+        names = page.evaluate("window.__trajectoryToolNames")
+        calls = page.evaluate("window.__trajectoryCalls")
+        index = names.index("sync_codex_trajectory_pricing")
+        assert names.count("sync_codex_trajectory_pricing") == 1
+        assert calls[index] == {}
+        assert names[index + 1] == "get_codex_trajectory"
+        assert calls[index + 1] == {
+            "sessionId": "session-alpha",
+            "detailLevel": "summary",
+            "maxRecords": 500,
+            "includeArchived": True,
+        }
+        assert_no_horizontal_overflow(frame)
+    finally:
+        page.set_viewport_size({"width": 1280, "height": 900})
+
+
+def test_pricing_failure_preserves_estimate_and_allows_retry(page: Page, harness_url: str) -> None:
+    page.goto(f"{harness_url}/en-native")
+    frame = viewer(page)
+    action = frame.locator("#syncPricing")
+    status = frame.locator("#pricingStatus")
+    metric = frame.locator('[data-token-metric="cost"] .token-metric-value')
+    action.click()
+    expect(status).to_contain_text("Previous prices")
+    expect(metric).to_have_text("≈$0.001488")
+    assert "get_codex_trajectory" not in page.evaluate("window.__trajectoryToolNames")
+    page.evaluate("""window.__pricingResult = {
+      isError: true, structuredContent: {reason: "save-failed"}
+    }""")
+    action.click()
+    expect(status).to_contain_text("Check local write permissions")
+    expect(metric).to_have_text("≈$0.001488")
+    page.evaluate("""() => {
+      window.__pricingResult = {structuredContent: {
+        pricingUpdatedAt: trajectories["session-alpha"].stats.cost.pricingUpdatedAt,
+        modelCount: 44, changedCount: 0
+      }};
+      window.__summaryIdentityOverride = "session-beta";
+    }""")
+    action.click()
+    expect(status).to_contain_text("Prices saved. Refresh the task")
+    expect(frame.locator("h1")).to_have_text("Inspect the latest task")
+    page.evaluate("window.__summaryIdentityOverride = null")
+    frame.locator("#calculateProjectTiming").click()
+    expect(frame.locator(".timing-metric")).to_have_count(4)
+    action.click()
+    expect(status).to_contain_text("Prices are up to date")
+    expect(frame.locator(".timing-metric")).to_have_count(4)
+    expect(metric).to_have_text("≈$0.001488")
+
+
 @pytest.mark.parametrize("language,width", [("en", 1280), ("zh", 400)])
 def test_manual_fast_cost_mode_updates_all_surfaces_and_is_task_scoped(
     page: Page, harness_url: str, language: str, width: int

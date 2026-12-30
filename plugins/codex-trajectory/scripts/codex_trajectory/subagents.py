@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import sessions
-from .pricing import merge_cost_estimates
+from .pricing import current_pricing, merge_cost_estimates
 
 MAX_CACHED_USAGE = 256
 MAX_USAGE_CACHE_BYTES = 8 * 1024 * 1024
@@ -70,7 +70,7 @@ def referenced_agents(entry: dict[str, Any]) -> set[str]:
 
 def remember_usage(path: Path, signature: Signature, usage: dict[str, Any]) -> None:
     """Reuse compact own-agent accounting independently of displayed history pages."""
-    key = (path, sessions.jsonl_byte_limit())
+    key = (path, sessions.jsonl_byte_limit(), current_pricing.get().revision)
     size = len(json.dumps(usage, ensure_ascii=True).encode("ascii"))
     with _LOCK:
         _USAGE[key] = (signature, deepcopy(usage))
@@ -87,7 +87,7 @@ def _own_usage(path: Path, *, prime_index: bool = False) -> tuple[Signature, dic
     from . import projection
 
     signature = sessions.session_signature(path)
-    key = (path, sessions.jsonl_byte_limit())
+    key = (path, sessions.jsonl_byte_limit(), current_pricing.get().revision)
     with _LOCK:
         cached = _USAGE.get(key)
         if cached is not None and cached[0] == signature:

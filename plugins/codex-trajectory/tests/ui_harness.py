@@ -783,6 +783,11 @@ window.addEventListener("message", async event => {{
       if (preferenceKey) localStorage.setItem(preferenceKey, String(defaultFullDetails));
       result = {{structuredContent: {{defaultFullDetails}}}};
     }}
+  }} else if (name === "sync_codex_trajectory_pricing") {{
+    if (window.__pricingDelayMs) {{
+      await new Promise(resolve => setTimeout(resolve, window.__pricingDelayMs));
+    }}
+    result = structuredClone(window.__pricingResult || {{isError: true}});
   }} else if (name === "get_codex_project_timing") {{
     if (window.__timingRpcError) {{
       viewer.contentWindow.postMessage({{
